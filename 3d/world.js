@@ -7,6 +7,9 @@
 //   const world = createWorld(canvas, { projects, createObject, theme });
 //   world.on('select', (id) => world.focus(id));
 //
+// Room tone: every piece exports a `mood` (see MODELS.md). Background, fog,
+// floor and lights blend between moods as the camera travels.
+//
 // Layout: the ten pieces stand round a closed loop on the studio floor. A
 // hairline is drawn along the loop and a small line-follower robot drives it,
 // leaving a short orange trace. When a piece is focused the camera travels
@@ -22,11 +25,12 @@
 //   arrive  (id|null)   camera has settled
 //   overview ()         the user stepped back inside the world (empty tap, Esc)
 //   mood    ({name,label})  Amman light mood applied
+//   loaded  (0..1)      share of pieces built
 //   lost / restored     WebGL context lost / restored
 //   quality ({dpr})     adaptive resolution changed
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
+import { BASE_MOOD, moodOf, makeStudioEnv, makeComposer, TONE_MAPPING, EXPOSURE } from './studio.js';
 
 export class WebGLUnavailableError extends Error {
   constructor(cause) {
@@ -76,6 +80,7 @@ const wrapDelta = (from, to, n) => { let d = wrap(to - from, n); if (d > n / 2) 
 
 export function createWorld(canvas, opts = {}) {
   const theme = mergeTheme(opts.theme);
+  theme.pieceBounds = { width: 2.5, depth: 2.5, height: 2.4 }; // MODELS.md
   const C = theme.colors, L = theme.lighting, B = theme.pieceBounds;
   const ids = (opts.projects?.length ? opts.projects : PROJECT_IDS).map((p) => (typeof p === 'string' ? p : p.id));
   const N = ids.length;
@@ -96,8 +101,8 @@ export function createWorld(canvas, opts = {}) {
     throw new WebGLUnavailableError(e);
   }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = L.exposure ?? 1;
+  renderer.toneMapping = TONE_MAPPING;
+  renderer.toneMappingExposure = EXPOSURE;
   renderer.setClearColor(C.bg, 1);
   const maxDPR = isCoarse ? theme.perf.maxDPRMobile : theme.perf.maxDPR;
   let dpr = Math.min(devicePixelRatio || 1, maxDPR);
@@ -111,20 +116,20 @@ export function createWorld(canvas, opts = {}) {
   scene.background = new THREE.Color(C.bg);
   scene.fog = new THREE.Fog(C.fog, L.fog.near, L.fog.far);
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  const envRT = makeStudioEnv(renderer);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = L.envIntensity ?? 0.35;
-  pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 120);
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 160);
+  // bloom on desktop only; phones and slow machines draw straight to the canvas
+  let composer = isCoarse ? null : makeComposer(renderer, scene, camera, 2, 2);
+  if (composer) composer.setPixelRatio(dpr);
 
   // ---------- lights ----------
-  const ambient = new THREE.AmbientLight(L.ambient.color, L.ambient.intensity);
+  const ambient = new THREE.HemisphereLight(BASE_MOOD.fill, 0x08080a, BASE_MOOD.fillIntensity);
   const key = new THREE.DirectionalLight(L.key.color, L.key.intensity);
   const rim = new THREE.DirectionalLight(L.rim.color, L.rim.intensity);
   rim.position.fromArray(L.rim.position);
-  const focusLight = new THREE.PointLight(L.focus.color, 0, L.focus.distance, 2);
+  const focusLight = new THREE.PointLight(BASE_MOOD.accent, 0, 7, 2);
   scene.add(ambient, key, key.target, rim, focusLight);
 
   let shadows = false;
@@ -136,15 +141,37 @@ export function createWorld(canvas, opts = {}) {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     key.castShadow = want;
     if (want) {
-      const s = L.shadowMapSize || 1024;
+      const s = 2048;
       key.shadow.mapSize.set(s, s);
-      Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 40 });
+      Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 60 });
       key.shadow.camera.updateProjectionMatrix();
       key.shadow.bias = -0.0004;
       key.shadow.normalBias = 0.02;
       key.shadow.radius = 4;
     }
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  }
+
+  // ---------- room tone: colours blend from piece to piece along the loop ----------
+  const TONE_COL = ['bg', 'floor', 'key', 'rim', 'fill', 'accent'];
+  const TONE_NUM = ['keyIntensity', 'rimIntensity', 'fillIntensity', 'env', 'accentIntensity'];
+  const toTone = (m) => { const v = moodOf(m), t = {}; TONE_COL.forEach((k) => (t[k] = new THREE.Color(v[k]))); TONE_NUM.forEach((k) => (t[k] = v[k])); return t; };
+  const mixTone = (out, a, b, f) => { TONE_COL.forEach((k) => out[k].lerpColors(a[k], b[k], f)); TONE_NUM.forEach((k) => (out[k] = a[k] + (b[k] - a[k]) * f)); return out; };
+  const baseTone = toTone(), roomTone = toTone(), _tone = toTone();
+  function applyTone(b) {
+    const u = wrap(state.u, N), a = Math.floor(u) % N, f = ease(u - Math.floor(u));
+    mixTone(_tone, stations[a].tone, stations[(a + 1) % N].tone, f);
+    mixTone(roomTone, baseTone, _tone, b);
+    const T = roomTone;
+    renderer.setClearColor(T.bg, 1); scene.background.copy(T.bg); scene.fog.color.copy(T.bg);
+    floor.material.color.copy(T.floor);
+    hair.material.color.copy(T.floor).multiplyScalar(2.2);
+    key.color.copy(T.key); key.intensity = T.keyIntensity;
+    rim.color.copy(T.rim); rim.intensity = T.rimIntensity;
+    ambient.color.copy(T.fill); ambient.intensity = T.fillIntensity;
+    scene.environmentIntensity = T.env;
+    focusLight.color.copy(T.accent);
+    traceMat.uniforms.uColor.value.copy(T.accent);
   }
 
   let mood = null;
@@ -155,9 +182,10 @@ export function createWorld(canvas, opts = {}) {
     const elev = mood?.elevation ?? 0.8;
     const az = 0.75; // key comes from front-right of the floor
     keyDir.set(Math.cos(elev) * Math.sin(az), Math.sin(elev), Math.cos(elev) * Math.cos(az)).normalize();
-    key.color.set(mood?.key ?? L.key.color);
-    key.intensity = mood?.keyIntensity ?? L.key.intensity;
-    rim.color.set(mood?.rim ?? L.rim.color);
+    // the overview takes its light from the hour; each piece brings its own
+    baseTone.key.set(mood?.key ?? BASE_MOOD.key);
+    baseTone.keyIntensity = mood?.keyIntensity ?? BASE_MOOD.keyIntensity;
+    baseTone.rim.set(mood?.rim ?? BASE_MOOD.rim);
     if (mood) emit('mood', { name: mood.name, label: mood.label });
     invalidate();
   }
@@ -166,13 +194,13 @@ export function createWorld(canvas, opts = {}) {
   const disposables = [];
   const track = (x) => (disposables.push(x), x);
 
-  const dotTex = track(makeDotTexture(C.floor, C.grid));
+  const dotTex = track(makeDotTexture('#c4c4c4', '#ffffff'));
   dotTex.wrapS = dotTex.wrapT = THREE.RepeatWrapping;
   dotTex.repeat.set(60, 60);
   dotTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const floor = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(120, 120)),
-    track(new THREE.MeshStandardMaterial({ map: dotTex, color: 0x8a8a8a, roughness: 1, metalness: 0, envMapIntensity: 0.15 }))
+    track(new THREE.PlaneGeometry(200, 200)),
+    track(new THREE.MeshStandardMaterial({ map: dotTex, roughness: 0.92, metalness: 0 }))
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -182,7 +210,7 @@ export function createWorld(canvas, opts = {}) {
   const loopPts = [];
   for (let k = 0; k < 20; k++) {
     const t = (k / 20) * TAU;
-    loopPts.push(new THREE.Vector3(9.4 * Math.cos(t), 0, 5.8 * Math.sin(t) + 0.6 * Math.sin(3 * t)));
+    loopPts.push(new THREE.Vector3(12.8 * Math.cos(t), 0, 8.2 * Math.sin(t) + 0.8 * Math.sin(3 * t)));
   }
   const loop = new THREE.CatmullRomCurve3(loopPts, true, 'centripetal');
   loop.arcLengthDivisions = 800;
@@ -216,11 +244,11 @@ export function createWorld(canvas, opts = {}) {
   // the little line follower that leads the camera
   const bot = new THREE.Group();
   {
-    const body = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.12, 0.05, 24)), track(new THREE.MeshStandardMaterial({ color: C.clay, roughness: 0.82 })));
+    const body = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.12, 0.05, 24)), track(new THREE.MeshPhysicalMaterial({ color: 0x101114, roughness: 0.3, metalness: 0.6, clearcoat: 1 })));
     body.position.y = 0.045;
     const top = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.03, 0.06)), track(new THREE.MeshStandardMaterial({ color: C.graphite, roughness: 0.55, metalness: 0.2 })));
     top.position.set(-0.01, 0.085, 0);
-    const led = new THREE.Mesh(track(new THREE.SphereGeometry(0.018, 10, 8)), track(new THREE.MeshStandardMaterial({ color: C.accent, emissive: C.accent, emissiveIntensity: 2.2 })));
+    const led = new THREE.Mesh(track(new THREE.SphereGeometry(0.018, 10, 8)), track(new THREE.MeshStandardMaterial({ color: C.accent, emissive: C.accent, emissiveIntensity: 5 })));
     led.position.set(0.1, 0.05, 0);
     bot.add(body, top, led);
     bot.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -230,11 +258,12 @@ export function createWorld(canvas, opts = {}) {
   // ---------- stations ----------
   const center = new THREE.Vector3();
   const shadowTex = track(makeBlobTexture());
+  const poolTex = track(makePoolTexture());
   const blobGeo = track(new THREE.PlaneGeometry(1, 1));
   const ringGeo = track(new THREE.RingGeometry(0.98, 1, 96));
   const proxyGeo = track(new THREE.BoxGeometry(B.width * 1.15, B.height * 1.1, B.depth * 1.15));
   const proxyMat = track(new THREE.MeshBasicMaterial({ visible: false }));
-  const INSET = 1.25; // pieces stand this far inside the line
+  const INSET = 2.0; // pieces stand this far inside the line
 
   const stations = ids.map((id, i) => {
     const frac = i / N;
@@ -252,23 +281,28 @@ export function createWorld(canvas, opts = {}) {
     const blob = new THREE.Mesh(blobGeo, track(new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.75, color: 0x000000 })));
     blob.rotation.x = -Math.PI / 2;
     blob.position.y = 0.003;
-    blob.scale.setScalar(Math.max(B.width, B.depth) * 1.5);
+    blob.scale.setScalar(3.5);
     blob.renderOrder = 1;
+
+    // a pool of the piece's own colour on the floor, so the overview reads as ten places
+    const poolMat = track(new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending }));
+    const pool = new THREE.Mesh(blobGeo, poolMat);
+    pool.rotation.x = -Math.PI / 2; pool.position.y = 0.002; pool.scale.setScalar(6.4);
 
     const ringMat = track(new THREE.MeshBasicMaterial({ color: C.grid, transparent: true, opacity: 0.9 }));
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.004;
-    ring.scale.setScalar(Math.max(B.width, B.depth) * 0.62);
+    ring.scale.setScalar(1.86);
 
     const proxy = new THREE.Mesh(proxyGeo, proxyMat);
     proxy.position.y = (B.height * 1.1) / 2;
     proxy.userData.id = id;
 
-    root.add(blob, ring, proxy);
+    root.add(pool, blob, ring, proxy);
     scene.add(root);
 
-    const st = { id, i, frac, cy: B.height * 0.45, size: Math.max(B.width, B.height), pos, normal: n, base, root, spin, ring, ringMat, proxy, obj: null, standIn: false,
+    const st = { id, i, frac, cy: B.height * 0.45, size: 2.6, pos, normal: n, base, root, spin, ring, ringMat, proxy, obj: null, standIn: false, tone: toTone(), poolMat, grow: 0,
       angle: 0, fa: 0, hover: 0, lift: 0 };
     mountObject(st);
     return st;
@@ -278,54 +312,22 @@ export function createWorld(canvas, opts = {}) {
   center.divideScalar(N);
 
   function mountObject(st) {
-    const place = (obj, standIn) => {
+    // pieces arrive one by one; each compiles off the main path, then rises in
+    Promise.resolve().then(() => opts.createObject(st.id, theme, { quality: isCoarse ? 'low' : 'high' })).then(async (obj) => {
       if (disposed) { obj?.dispose?.(); return; }
-      if (st.obj) { st.spin.remove(st.obj.group); st.obj.dispose?.(); }
-      st.obj = obj; st.standIn = standIn;
-      obj.group.traverse((o) => { if (o.isMesh) { const t = [].concat(o.material).some((m) => m?.transparent); o.castShadow = !t; o.receiveShadow = !t; } });
-      st.spin.add(obj.group);
-      // measure the piece so the camera frames what is really there
-      st.root.updateWorldMatrix(true, true);
-      const bb = new THREE.Box3().setFromObject(obj.group, true);
-      if (!bb.isEmpty()) {
-        const sz = bb.getSize(new THREE.Vector3());
-        st.cy = clamp((bb.min.y + bb.max.y) / 2 - st.root.position.y, 0.2, B.height);
-        st.size = clamp(Math.max(sz.x, sz.z, sz.y * 1.1), 0.6, Math.max(B.width, B.height) * 1.2);
-      }
+      st.obj = obj;
+      Object.assign(st.tone, toTone(obj.mood));
+      st.poolMat.color.copy(st.tone.accent);
+      obj.group.traverse((o) => { if (o.isMesh) { const t = [].concat(o.material).some((m) => m?.transparent); o.castShadow = !t && !o.userData.noShadow; o.receiveShadow = !t; } });
+      const sz = new THREE.Box3().setFromObject(obj.group).getSize(new THREE.Vector3());
+      st.size = clamp(Math.max(sz.x, sz.z, sz.y * 1.1), 1.6, 2.7);
+      st.cy = clamp(sz.y / 2, 0.45, 1.15);
+      try { await renderer.compileAsync(obj.group, camera, scene); } catch { /* compile on first draw instead */ }
+      if (disposed) return;
+      st.spin.add(obj.group); st.ready = true;
+      emit('loaded', stations.filter((x) => x.ready).length / N);
       invalidate();
-    };
-    let made = null;
-    try { made = opts.createObject?.(st.id, theme) ?? null; } catch (e) { console.warn(`[world] createObject(${st.id}) failed`, e); }
-    if (made && typeof made.then === 'function') {
-      place(makeStandIn(st.i), true);
-      made.then((o) => o?.group && place(o, false), (e) => console.warn(`[world] createObject(${st.id}) failed`, e));
-    } else {
-      place(made?.group ? made : makeStandIn(st.i), !made?.group);
-    }
-  }
-
-  function makeStandIn(i) {
-    const geos = [
-      () => new THREE.BoxGeometry(1.1, 1.1, 1.1),
-      () => new THREE.CylinderGeometry(0.55, 0.55, 1.3, 40),
-      () => new THREE.IcosahedronGeometry(0.7, 1),
-      () => new THREE.TorusGeometry(0.5, 0.18, 20, 48),
-      () => new THREE.ConeGeometry(0.65, 1.4, 40),
-    ];
-    const geo = geos[i % geos.length]();
-    geo.computeBoundingBox();
-    const mat = new THREE.MeshStandardMaterial({ color: C.clay, roughness: 0.82, metalness: 0 });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = -geo.boundingBox.min.y + 0.05;
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshStandardMaterial({ color: C.accent, emissive: C.accent, emissiveIntensity: 0 }));
-    led.position.set(0, mesh.position.y + geo.boundingBox.max.y + 0.12, 0);
-    const group = new THREE.Group();
-    group.add(mesh, led);
-    return {
-      group,
-      update(t, f) { led.material.emissiveIntensity = 2 * f; mesh.rotation.y = reduced ? 0 : Math.sin(t * 0.3 + i) * 0.1; },
-      dispose() { geo.dispose(); mat.dispose(); led.geometry.dispose(); led.material.dispose(); },
-    };
+    }).catch((e) => { console.warn(`[world] createObject(${st.id}) failed`, e); st.ready = true; st.failed = true; emit('loaded', stations.filter((x) => x.ready).length / N); });
   }
 
   function outwardNormal(frac, out) {
@@ -383,7 +385,7 @@ export function createWorld(canvas, opts = {}) {
   const ovPos = new THREE.Vector3(), ovTgt = new THREE.Vector3();
   function overviewPose(az, outPos, outTgt) {
     outTgt.copy(center); outTgt.y = 0;
-    const R = portrait ? 13 / Math.max(aspect, 0.4) ** 0.5 : 15.5 / Math.min(aspect / 1.6, 1) ** 0.6;
+    const R = portrait ? 17.5 / Math.max(aspect, 0.4) ** 0.5 : 20 / Math.min(aspect / 1.6, 1) ** 0.6;
     const h = portrait ? R * 1.25 : R * 0.68;
     outPos.set(center.x + Math.sin(az) * R, h, center.z + Math.cos(az) * R);
   }
@@ -418,8 +420,9 @@ export function createWorld(canvas, opts = {}) {
 
     // leave room for the panel: right 40% on desktop, bottom 45% on phones
     const s = state.shift;
-    if (s > 0.001) camera.setViewOffset(W, H, portrait ? 0 : s * 0.2 * W, portrait ? s * 0.225 * H : 0, W, H);
-    else camera.clearViewOffset();
+    // and in the overview, room for the headline: bottom left on desktop, bottom on phones
+    const o = 1 - s;
+    camera.setViewOffset(W, H, portrait ? 0 : (s * 0.2 - o * 0.1) * W, portrait ? (s * 0.225 + o * 0.1) * H : o * 0.05 * H, W, H);
   }
 
   // ---------- public API ----------
@@ -589,6 +592,7 @@ export function createWorld(canvas, opts = {}) {
     W = w; H = h; aspect = w / h; portrait = aspect < 0.85;
     if (portrait !== wasPortrait && !state.focusId) state.az = portrait ? Math.PI / 2 - 0.25 : -0.35; // phones look down the long side of the loop
     renderer.setSize(w, h, false);
+    composer?.setSize(w, h);
     camera.aspect = aspect;
     camera.fov = portrait ? 48 : 35;
     tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -614,9 +618,10 @@ export function createWorld(canvas, opts = {}) {
     if (perfN < 45) return;
     const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
     let nd = dpr;
+    if (avg > 26 && dpr <= 0.75 && composer) { composer.dispose(); composer = null; perfCooldown = 2; return; } // last resort: no bloom
     if (avg > 22 && dpr > 0.75) nd = Math.max(0.75, dpr - 0.25);
     else if (avg < 12 && dpr < Math.min(devicePixelRatio || 1, maxDPR)) nd = Math.min(Math.min(devicePixelRatio || 1, maxDPR), dpr + 0.125);
-    if (nd !== dpr) { dpr = nd; renderer.setPixelRatio(dpr); perfCooldown = 1.5; emit('quality', { dpr }); }
+    if (nd !== dpr) { dpr = nd; renderer.setPixelRatio(dpr); composer?.setPixelRatio(dpr); perfCooldown = 1.5; emit('quality', { dpr }); }
   }
 
   // context loss: stop drawing, tell the page, carry on when restored
@@ -630,7 +635,9 @@ export function createWorld(canvas, opts = {}) {
   function wake() { if (!raf && !disposed) { last = performance.now(); raf = requestAnimationFrame(frame); } }
   function running() { return !disposed && !paused && !lost && onScreen && !document.hidden; }
 
+  const frustum = new THREE.Frustum(), _m4 = new THREE.Matrix4(), _sph = new THREE.Sphere(), updOpts = { dt: 0, reducedMotion: false };
   function frame(now) {
+    updOpts.reducedMotion = reduced;
     raf = 0;
     if (!running()) return;
     const dtRaw = (now - last) / 1000;
@@ -641,8 +648,18 @@ export function createWorld(canvas, opts = {}) {
     if (!reduced) clockT += dt;
 
     const moving = step(dt);
-    for (const s of stations) s.obj?.update?.(clockT, s.fa, { reducedMotion: reduced });
-    renderer.render(scene, camera);
+    frustum.setFromProjectionMatrix(_m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const s of stations) {
+      if (!s.ready || s.failed) continue;
+      _sph.center.copy(s.pos).y = 1.1; _sph.radius = 2.1;
+      const near = camera.position.distanceTo(s.pos) < scene.fog.far;
+      s.root.visible = near; // fully fogged pieces cost nothing
+      if (near && (frustum.intersectsSphere(_sph) || s.fa > 0.01)) {
+        updOpts.dt = Math.min(clockT - (s.clock ?? clockT), 0.1); s.clock = clockT;
+        s.obj.update(clockT, s.fa, updOpts);
+      }
+    }
+    if (composer) composer.render(dt); else renderer.render(scene, camera);
     adapt(dtRaw * 1000);
     dirty = false;
 
@@ -712,28 +729,31 @@ export function createWorld(canvas, opts = {}) {
       } else s.angle += idleSpin * dt * (1 - s.hover * 0.8);
       s.spin.rotation.y = s.base + s.angle;
       s.root.position.y = s.hover * 0.04;
-      s.ringMat.color.set(C.grid).lerp(_accent, Math.max(s.fa, s.hover * 0.5));
+      s.ringMat.color.set(C.grid).lerp(s.tone.accent, Math.max(s.fa, 0.35 + s.hover * 0.5));
+      if (s.ready && s.grow < 1) { s.grow = Math.min(1, s.grow + (reduced ? 1 : dt / 1.1)); moving = true; const g = 1 - (1 - s.grow) ** 4; s.spin.scale.setScalar(0.6 + 0.4 * g); s.spin.position.y = (1 - g) * -0.5; }
+      s.poolMat.opacity = s.grow * (0.3 + s.hover * 0.2) * (1 - 0.6 * s.fa);
     }
 
     // focus rim light rides with the focused piece
     const fs = state.focusId && byId.get(state.focusId);
     if (fs) {
-      focusLight.position.copy(fs.pos).addScaledVector(fs.normal, -1.4);
-      focusLight.position.y = B.height * 1.1;
-      focusLight.intensity = L.focus.intensity * fs.fa;
+      focusLight.position.copy(fs.pos).addScaledVector(fs.normal, -1.9);
+      focusLight.position.y = 1.9;
+      focusLight.intensity = fs.tone.accentIntensity * fs.fa;
     } else focusLight.intensity *= Math.exp(-4 * dt);
 
     // key light and its shadow frustum follow what the camera looks at
     const tgt = camTgt;
     key.target.position.set(tgt.x, 0, tgt.z);
-    key.position.copy(key.target.position).addScaledVector(keyDir, 18);
+    key.position.copy(key.target.position).addScaledVector(keyDir, 26);
     if (shadows) {
-      const half = 3 + (1 - ease(clamp(state.blend, 0, 1))) * 8;
+      const half = 4 + (1 - ease(clamp(state.blend, 0, 1))) * 12;
       const sc = key.shadow.camera;
       if (Math.abs(sc.right - half) > 0.01) { sc.left = sc.bottom = -half; sc.right = sc.top = half; sc.updateProjectionMatrix(); }
     }
 
     solveCamera(dt);
+    applyTone(ease(clamp(state.blend, 0, 1)));
 
     // arrival
     if (!state.arrived && !moving) {
@@ -743,7 +763,6 @@ export function createWorld(canvas, opts = {}) {
     return moving;
   }
 
-  const _accent = new THREE.Color(C.accent);
   const _bp = new THREE.Vector3(), _bt = new THREE.Vector3();
   let lastBotU = 0;
   function placeBot() {
@@ -779,6 +798,7 @@ export function createWorld(canvas, opts = {}) {
     for (const s of stations) s.obj?.dispose?.();
     disposables.forEach((d) => d.dispose?.());
     envRT.dispose();
+    composer?.dispose();
     renderer.dispose();
     handlers.clear();
   }
@@ -794,6 +814,7 @@ export function createWorld(canvas, opts = {}) {
 
   return {
     focus, overview, next, prev, scrub, resize, screenPosition, setMood, setPaused, dispose, on, off,
+    accent(id) { const s = byId.get(id); return s && `#${s.tone.accent.getHexString()}`; },
     get focused() { return state.focusId; },
     get mood() { return mood && { name: mood.name, label: mood.label }; },
     get ids() { return ids.slice(); },
@@ -820,6 +841,18 @@ function makeDotTexture(bg, dot) {
   const g = c.getContext('2d');
   g.fillStyle = bg; g.fillRect(0, 0, s, s);
   g.fillStyle = dot; g.beginPath(); g.arc(s / 2, s / 2, 2.2, 0, Math.PI * 2); g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makePoolTexture() {
+  const s = 256, c = document.createElement('canvas');
+  c.width = c.height = s;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  for (let i = 0; i <= 10; i++) { const v = Math.round(150 * (0.5 + 0.5 * Math.cos((i / 10) * Math.PI)) ** 1.6); grd.addColorStop(i / 10, `rgb(${v},${v},${v})`); }
+  g.fillStyle = grd; g.fillRect(0, 0, s, s);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
