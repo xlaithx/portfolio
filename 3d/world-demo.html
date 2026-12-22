@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>world.js test bench</title>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<style>html,body{margin:0;height:100%;background:#0B0B0C;color:#EDEBE6;font:13px ui-monospace,monospace}
+canvas{display:block;width:100vw;height:100vh;outline:none}
+#hud{position:fixed;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:90vw}
+#hud button{background:#1a1a1d;color:inherit;border:1px solid #333;padding:6px 9px;border-radius:6px;cursor:pointer}
+#log{position:fixed;left:12px;top:12px;opacity:.7}
+#fallback{display:none;position:fixed;inset:0;place-items:center}</style></head>
+<body><canvas id="c"></canvas><div id="log"></div><div id="hud"></div><div id="fallback">WebGL is not available. The page would show its 2D layout here.</div>
+<script type="module">
+import { createWorld, supportsWebGL } from './world.js';
+import * as theme from './theme.js';
+let createObject;
+try { ({ createObject } = await import('./objects.js')); } catch { /* stand-ins */ }
+const log = (t) => (document.getElementById('log').textContent = t);
+if (!supportsWebGL()) { document.getElementById('fallback').style.display = 'grid'; }
+else {
+  const world = createWorld(document.getElementById('c'), { theme, createObject });
+  window.world = world;
+  world.on('select', (id) => log('select ' + id));
+  world.on('arrive', (id) => log('arrive ' + id + ' · ' + (world.mood?.label ?? '')));
+  world.on('overview', () => log('overview (user)'));
+  const hud = document.getElementById('hud');
+  const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; hud.append(b); };
+  btn('overview', () => world.overview());
+  world.ids.forEach((id) => btn(id, () => world.focus(id)));
+}
+</script></body></html>
