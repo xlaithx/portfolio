@@ -320,7 +320,7 @@ export function createWorld(canvas, opts = {}) {
       st.poolMat.color.copy(st.tone.accent);
       obj.group.traverse((o) => { if (o.isMesh) { const t = [].concat(o.material).some((m) => m?.transparent); o.castShadow = !t && !o.userData.noShadow; o.receiveShadow = !t; } });
       const sz = new THREE.Box3().setFromObject(obj.group).getSize(new THREE.Vector3());
-      st.size = clamp(Math.max(sz.x, sz.z, sz.y * 1.1), 1.6, 2.7);
+      st.size = obj.focusSize || clamp(Math.max(sz.x, sz.z, sz.y * 1.1), 1.6, 2.7);
       st.cy = clamp(sz.y / 2, 0.45, 1.15);
       try { await renderer.compileAsync(obj.group, camera, scene); } catch { /* compile on first draw instead */ }
       if (disposed) return;
