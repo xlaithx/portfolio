@@ -718,9 +718,9 @@ ${TAIL} gl_FragColor = vec4(gl_FragColor.rgb * fg, sh * fg);
   const fan = new THREE.Mesh(new THREE.RingGeometry(0.004, 0.14, hi ? 96 : 48, 1).rotateX(-Math.PI / 2), additive({ uF, uTime },
     'varying vec2 q; void main(){ vec3 p = position; p.xz *= 8.75; q = p.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
     `varying vec2 q; uniform float uF, uTime; void main(){ float r = length(q), a = atan(q.x, q.y);
-      float in_ = smoothstep(2.15, 1.95, abs(a)); float s = fract((a - uTime * 2.4) / 6.2831853); float beam = exp(-(1. - s) * 30.);
+      float in_ = smoothstep(2.15, 1.95, abs(a)); float s = fract((a - uTime * 2.4) / 6.2831853); float beam = exp(-(1. - s) * 22.) * smoothstep(1., .955, s);
       float fade = smoothstep(1.2, .1, r);
-      gl_FragColor = vec4(vec3(.2, 1., .86) * in_ * fade * uF * beam * .3, 1.); }`));
+      gl_FragColor = vec4(vec3(.2, 1., .86) * in_ * fade * uF * beam * .26, 1.); }`));
   fan.position.set(0, 0.031, 0); fan.frustumCulled = false; fan.renderOrder = 3; puck.add(fan);
 
   // ---- what the robots see: a lidar point cloud over the stock
