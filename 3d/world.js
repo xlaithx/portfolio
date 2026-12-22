@@ -302,7 +302,7 @@ export function createWorld(canvas, opts = {}) {
     root.add(pool, blob, ring, proxy);
     scene.add(root);
 
-    const st = { id, i, frac, cy: B.height * 0.45, size: 2.6, pos, normal: n, base, root, spin, ring, ringMat, proxy, obj: null, standIn: false, tone: toTone(), poolMat, grow: 0,
+    const st = { id, i, frac, cy: B.height * 0.45, size: 2.6, pos, normal: n, base, root, spin, ring, ringMat, proxy, obj: null, standIn: false, tone: toTone(), poolMat, grow: 0, side: -0.5,
       angle: 0, fa: 0, hover: 0, lift: 0 };
     mountObject(st);
     return st;
@@ -316,6 +316,7 @@ export function createWorld(canvas, opts = {}) {
     Promise.resolve().then(() => opts.createObject(st.id, theme, { quality: isCoarse ? 'low' : 'high' })).then(async (obj) => {
       if (disposed) { obj?.dispose?.(); return; }
       st.obj = obj;
+      st.side = obj.bestSide ?? -0.5;
       Object.assign(st.tone, toTone(obj.mood));
       st.poolMat.color.copy(st.tone.accent);
       obj.group.traverse((o) => { if (o.isMesh) { const t = [].concat(o.material).some((m) => m?.transparent); o.castShadow = !t && !o.userData.noShadow; o.receiveShadow = !t; } });
@@ -723,8 +724,8 @@ export function createWorld(canvas, opts = {}) {
       // pieces turn to face the viewer (slowly, so a drag still shows their sides) and
       // sway a little; the focused one holds a three-quarter view and lets you orbit it
       const focused = state.focusId === s.id && state.blendTarget > 0.5;
-      const face = focused ? s.base - 0.45
-        : Math.atan2(camera.position.x - s.pos.x, camera.position.z - s.pos.z) - 0.35 + (reduced ? 0 : 0.3 * Math.sin(clockT * 0.25 + s.i * 1.7));
+      const face = focused ? s.base - 0.12 - s.side
+        : Math.atan2(camera.position.x - s.pos.x, camera.position.z - s.pos.z) - s.side * 0.8 + (reduced ? 0 : 0.3 * Math.sin(clockT * 0.25 + s.i * 1.7));
       const turn = wrapDelta(s.angle, face, TAU);
       s.angle += turn * (s.grow < 0.05 ? 1 : damp(reduced ? 99 : focused ? 2 : 1.3, dt));
       s.spin.rotation.y = s.angle;
