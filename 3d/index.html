@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Laith Ellabadi</title>
+<meta name="description" content="Laith Ellabadi builds software by directing AI agents, and robots with his team. Ten projects in one studio.">
+<meta name="theme-color" content="#0B0B0C">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Laith Ellabadi · agentic coding, AI and robotics">
+<meta property="og:description" content="I build software by directing AI agents, and robots with my team.">
+<meta property="og:image" content="../og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body class="is-loading">
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+
+<!-- loader -->
+<div id="loader" aria-hidden="true">
+  <span class="mono">Turning the lights on</span>
+  <span class="loader-bar"><i></i></span>
+</div>
+
+<!-- top bar -->
+<header class="bar">
+  <a class="brand" href="#/" data-nav="home" aria-label="Laith Ellabadi, home">Laith <span class="it">Ellabadi</span></a>
+  <p class="mood mono" id="mood" title="The studio light follows the time in Amman"></p>
+  <nav class="links" aria-label="Main">
+    <a href="#/" data-nav="home" class="mono">Studio</a>
+    <a href="#/about" data-nav="about" class="mono">About</a>
+    <a href="#/contact" data-nav="contact" class="mono">Contact</a>
+  </nav>
+</header>
+
+<!-- intro (overview state) -->
+<section class="intro" id="intro" aria-labelledby="intro-h">
+  <p class="mono kicker">Agentic coding · AI · Robotics · Amman</p>
+  <h1 id="intro-h">I build software by directing AI <span class="it">agents</span>, and robots with my team.</h1>
+  <p class="hint mono"><span class="hint-desk">Drag to look around. Click a piece to open it.</span><span class="hint-touch">Drag to look around. Tap a piece to open it.</span></p>
+</section>
+
+<!-- project index rail -->
+<nav class="rail" id="rail" aria-label="Projects">
+  <ol id="rail-list"></ol>
+</nav>
+
+<!-- project panel -->
+<aside class="panel" id="panel" aria-live="polite" aria-hidden="true" tabindex="-1">
+  <button class="panel-grip" id="panel-grip" aria-label="Expand details"><i></i></button>
+  <div class="panel-in" id="panel-in"></div>
+</aside>
+
+<!-- about / contact sheets -->
+<section class="sheet" id="sheet-about" aria-labelledby="about-h" aria-hidden="true" tabindex="-1">
+  <div class="sheet-in" id="about-in"></div>
+</section>
+<section class="sheet sheet--contact" id="sheet-contact" aria-labelledby="contact-h" aria-hidden="true" tabindex="-1">
+  <div class="sheet-in" id="contact-in"></div>
+</section>
+
+<!-- no-WebGL fallback: the rail and panel still work, this explains the blank -->
+<p class="nogl mono" id="nogl" hidden>3D isn't available in this browser, so the projects are listed below.</p>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

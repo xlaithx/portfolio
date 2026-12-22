@@ -333,7 +333,7 @@ export const experience = [
 export const activities = {
   title: 'IEEE RAS JUST',
   summary:
-    'I was Vice-Chair of the IEEE Robotics and Automation Society student chapter at JUST until Oct 2026. I taught, I organised, and I carried chairs when that’s what the day needed.',
+    'I was Vice-Chair of the IEEE Robotics and Automation Society student chapter at JUST until Oct 2026. I taught the Arduino course and helped organise the chapter's workshops and events.',
   roles: [
     { what: 'Vice-Chair, IEEE RAS JUST', how: 'Jan – Oct 2026' },
     { what: 'Secretary, IEEE RAS JUST', how: 'Oct 2025 – Jan 2026' },
