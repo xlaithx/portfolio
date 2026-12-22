@@ -1,5 +1,9 @@
 # 3D rebuild: direction and contract
 
+> Update, 2026-12-22: the clay look below is retired. See MODELS.md for the ten
+> pieces and studio.js for the light. The 3D studio is now a mode of the main
+> site: `index.html` opens `3d/index.html?embed=1` in a frame through a lens.
+
 Branch: `claude/project-thread-uaiye8` (design and assembly). Nothing here is
 deployed. GitHub Pages serves `main` from the repo root, so `main` is never
 pushed to from this work.
