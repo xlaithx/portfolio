@@ -5,7 +5,7 @@ export const PROJECT_IDS = ['covered', 'darview', 'grab', 'jagp', 'line', 'merli
 // Pieces that open up when focused need more room than they measure at rest.
 const FOCUS_SIZE = { darview: 3.1 };
 // Best side, as the viewer's angle round the piece (0 = dead front, -0.5 = bench default).
-const BEST_SIDE = { jagp: 0.33 };
+const BEST_SIDE = { jagp: 0.33, merlin: 0.33 };
 
 export async function createObject(id, theme, opts) {
   const mod = await import(`./objects/${id}.js`);
