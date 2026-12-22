@@ -64,7 +64,7 @@ function makeAtlas() {
     fill(w, h, C.mintDeep);
     text('Grab&Go', 34, h / 2 + 4, 66, '#FFFFFF', 800, 'left');
     rr(w - 214, h / 2 - 27, 184, 56, 28, 'rgba(255,255,255,.95)');
-    disc(w - 186, h / 2 + 1, 9, '#00B86B'); text('Open now', w - 168, h / 2 + 3, 27, '#0B5C4B', 700, 'left', 132);
+    disc(w - 191, h / 2 + 1, 9, '#00B86B'); text('Open now', w - 173, h / 2 + 3, 26, '#0B5C4B', 700, 'left', 124);
   });
   // doormat: reads from both sides
   u.mat = slot(340, 190, (c, w, h) => {
@@ -276,7 +276,7 @@ const T = { loop: 15.5, scan: 1.25, lift: [0.95, 1.75], walkIn: [1.5, 3.9], cros
 const PICKS = [ // shelf position, when it leaves, how long it flies, where it sits in the bag, tilt
   { type: 'oil', at: [-0.38, LEVELS[2] + 0.022, -0.92], t0: 4.0, dur: 1.45, slot: [-0.065, 0.19, 0.035], tilt: 0.09, box: [0.3, 0.33], price: 8.5, name: 'Olive oil', color: '#6E8B2A' },
   { type: 'milk', at: [0, LEVELS[2] + 0.022, -0.92], t0: 6.2, dur: 1.35, slot: [0.058, 0.18, 0.03], tilt: -0.04, box: [0.3, 0.33], price: 1.1, name: 'Milk 1L', color: '#2F7BEA' },
-  { type: 'loaf', at: [0.38, LEVELS[2] + 0.022, -0.92], t0: 7.5, dur: 1.4, slot: [0.0, 0.2, -0.04], tilt: 0.06, box: [0.3, 0.4], price: 1.2, name: 'Bread', color: '#E0A052' },
+  { type: 'loaf', at: [0.38, LEVELS[2] + 0.022, -0.92], t0: 7.8, dur: 1.2, slot: [0.0, 0.2, -0.04], tilt: 0.06, box: [0.3, 0.4], price: 1.2, name: 'Bread', color: '#E0A052' },
 ];
 const BAG_H = 0.4, PIVOT = 0.56, GROUND = Y0 + 0.004;
 const P0 = [0.44, 0.8], A = [-0.17, -0.42], B = [0.2, -0.42];
@@ -411,7 +411,7 @@ export function createObject(theme, { quality = 'high' } = {}) {
   { const top = rrPath(-inX, 1.0, inX, Y1 - WALL, R - WALL, ARC).filter((q) => q.y > 1.5), yb = 2.0, z = ZF - 0.03; const path = [{ x: inX, y: yb, nx: 1, ny: 0 }, ...top, { x: -inX, y: yb, nx: -1, ny: 0 }];
     S.at(ID, 0.55); S.cap(path, 0, z, 1, C.mintDeep, FX.paint, 0.4); S.cap(path, 0, z - 0.03, -1, C.cream, FX.matte, 0.5);
     S.quad([[-inX, yb, z - 0.03], [inX, yb, z - 0.03], [inX, yb, z], [-inX, yb, z]], [0, -1, 0], null, '#FFFFFF', FX.matte, 1.6);
-    const h = 0.185; S.quad([[-h * 640 / 104 / 2, yb + 0.012, z + 0.003], [h * 640 / 104 / 2, yb + 0.012, z + 0.003], [h * 640 / 104 / 2, yb + 0.012 + h, z + 0.003], [-h * 640 / 104 / 2, yb + 0.012 + h, z + 0.003]], [0, 0, 1], u.sign, '#ffffff', FX.paint, 0.75);
+    const h = 0.185; S.quad([[-h * 640 / 104 / 2, yb + 0.012, z + 0.003], [h * 640 / 104 / 2, yb + 0.012, z + 0.003], [h * 640 / 104 / 2, yb + 0.012 + h, z + 0.003], [-h * 640 / 104 / 2, yb + 0.012 + h, z + 0.003]], [0, 0, 1], u.sign, '#ffffff', FX.paint, 0.4);
     S.cap(rrPath(-0.13, Y1 - WALL - 0.085, 0.13, Y1 - WALL - 0.025, 0.0299, 8), 0, ZF - 0.024, 1, C.black, FX.matte, 0); }
   // ---- shelves and stock
   const lit = (yTop, f) => (p, n) => { const led = Math.exp(-Math.max(0, yTop - p.y) / 0.17), face = clamp01(n.x * f[0] + n.y * 0.55 + n.z * f[1]); return (0.3 + 0.5 * led) * (0.55 + 0.65 * face); };
@@ -711,7 +711,7 @@ export function createObject(theme, { quality = 'high' } = {}) {
 
     // ---- cameras: sweep when quiet, lock on when there is someone to follow
     const seen = f * span(t, 1.9, 2.5) * (1 - span(t, 10.2, 10.7));
-    const ease = 1 - Math.exp(-7 * dt);
+    const ease = reducedMotion ? 1 : 1 - Math.exp(-7 * dt);
     for (let i = 0; i < 2; i++) {
       const c = cams[i]; v1.set(camAt[i][0] * 0.3 + 0.45 * Math.sin(time * 0.5 + i * 2.4), 0.2, 0.35 + 0.3 * Math.cos(time * 0.37 + i)); v1.lerp(aimAt, seen);
       c.aim.lerp(v1, ease); look.position.copy(c.g.position); look.lookAt(c.aim); c.g.quaternion.copy(look.quaternion); c.cone.scale.z = Math.max(0.3, c.g.position.distanceTo(c.aim) + 0.12); c.cone.scale.x = c.cone.scale.y = lerp(1.25, 0.95, lock);
@@ -731,7 +731,7 @@ export function createObject(theme, { quality = 'high' } = {}) {
 
     // ---- cat: watches the bag go by, bored the rest of the time
     v1.copy(bagPos); v1.y += 0.05; cat.worldToLocal(group.localToWorld(v1)); v1.sub(catHead.position);
-    const yaw = Math.max(-1.35, Math.min(1.35, Math.atan2(v1.x, v1.z))), pit = -Math.atan2(v1.y, Math.hypot(v1.x, v1.z)), bored = 0.35 * Math.sin(time * 0.45) + 0.2 * Math.sin(time * 0.21 + 1), w = f * span(t, 0.9, 1.4) * (1 - span(t, 12, 13)), ck = 1 - Math.exp(-6 * dt);
+    const yaw = Math.max(-1.35, Math.min(1.35, Math.atan2(v1.x, v1.z))), pit = -Math.atan2(v1.y, Math.hypot(v1.x, v1.z)), bored = 0.35 * Math.sin(time * 0.45) + 0.2 * Math.sin(time * 0.21 + 1), w = f * span(t, 0.9, 1.4) * (1 - span(t, 12, 13)), ck = reducedMotion ? 1 : 1 - Math.exp(-6 * dt);
     catHead.rotation.y += (lerp(bored, yaw, w) - catHead.rotation.y) * ck; catHead.rotation.x += (lerp(0.06, pit * 0.8, w) - catHead.rotation.x) * ck; catHead.rotation.z = 0.12 * w * Math.sin(time * 0.8);
     catTail.rotation.y = 0.16 * Math.sin(time * lerp(1.1, 2.6, w)); catTail.rotation.z = 0.08 * Math.sin(time * 1.7);
   }
