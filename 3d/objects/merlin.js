@@ -217,7 +217,7 @@ function glassMaterial(tex, { side = THREE.FrontSide, tint = '#BFE6FF', body = 0
           body = mix(body, vec3(.62, .8, .9), tx.g); a = max(a, tx.g * .9);
         #endif
         a = clamp(a + spec * .9, 0., 1.);
-        outgoingLight = body + min(totalSpecular, vec3(1.6)) / max(a, .3); // capped, so a lamp behind the glass doesn't flare
+        outgoingLight = body + min(totalSpecular, vec3(1.1)) / max(a, .3); // capped, so a lamp behind the glass doesn't flare
         diffuseColor.a = a;
         #include <opaque_fragment>`);
   };
@@ -383,6 +383,11 @@ export function createObject(theme, { quality = 'high' } = {}) {
   const gold = new THREE.MeshStandardMaterial({ color: '#E3B566', metalness: 1, roughness: 0.62, roughnessMap: turned, bumpMap: turned, bumpScale: 0.03 });
   const goldSmooth = new THREE.MeshStandardMaterial({ color: '#E9BC6E', metalness: 1, roughness: 0.22 });
   const navy = new THREE.MeshPhysicalMaterial({ color: '#0E2434', metalness: 0.55, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.18 });
+  // the back light can hit flat metal dead on; cap it so it gleams, not flares
+  for (const [m, max] of [[steel, 0.85], [chrome, 1.25], [navy, 1], [gold, 1.1], [goldSmooth, 1.4]]) {
+    m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = min(outgoingLight, vec3(${max.toFixed(2)}));\n#include <opaque_fragment>`); };
+    m.customProgramCacheKey = () => `merlin-cap-${max}`;
+  }
   const pit = new THREE.MeshStandardMaterial({ color: '#070D13', metalness: 0.3, roughness: 0.7 });
   const rubber = new THREE.MeshStandardMaterial({ color: '#39434A', roughness: 0.85 });
 
@@ -447,7 +452,8 @@ export function createObject(theme, { quality = 'high' } = {}) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float wet = step(vH, .3), rimL = pow(1. - abs(dot(normal, normalize(vViewPosition))), 1.6);
         totalEmissiveRadiance += wet * diffuseColor.rgb * (.1 + 1.5 * rimL + .9 * smoothstep(.205, .24, vH) + .2 * smoothstep(.02, .2, vH));
-        diffuseColor.rgb *= mix(.75, .3, wet);`);
+        diffuseColor.rgb *= mix(.75, .3, wet);`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(1.3));\n#include <opaque_fragment>');
   };
   const liquidGeo = mergeLathes([[[0, 0.02], [0.05, 0.02], [0.059, 0.03], [0.059, 0.228], [0.052, 0.24], [0, 0.24]], [[0, 0.4], [0.04, 0.4], [0.044, 0.396], [0.044, 0.378], [0, 0.378]].reverse()], vs);
   const minis = [
