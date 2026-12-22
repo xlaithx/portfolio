@@ -193,7 +193,7 @@ addEventListener('hashchange', route);
 
 /* ---------- keyboard ---------- */
 addEventListener('keydown', (e) => {
-  if (e.target.closest('input,textarea,video')) return;
+  if (e.target.closest('input,textarea,video,canvas')) return; // the canvas has its own keys
   if (e.key === 'Escape') { if (current || sheet) go('#/'); }
   else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !sheet) {
     const i = current ? ids.indexOf(current) : -1;
@@ -217,8 +217,14 @@ async function boot() {
     const [{ createWorld }, { createObject }] = await Promise.all([import('./world.js'), import('./objects.js')]);
     setLoad(0.6);
     world = await createWorld($('#scene'), { projects, createObject, theme });
+    // The world can move on its own (click, swipe, arrow keys on the canvas):
+    // keep the URL and panel in step with wherever the camera is going.
+    world.on?.('focus', (id) => {
+      if (silent || id === current) return;
+      if (sheet) return;
+      go(id ? `#/work/${id}` : '#/');
+    });
     world.on?.('select', (id) => { if (!silent && id !== current) go(`#/work/${id}`); });
-    world.on?.('overview', () => { if (!silent && current) go('#/'); });
     world.on?.('hover', (id) => {
       for (const b of document.querySelectorAll('#rail-list button')) b.classList.toggle('is-hover', b.dataset.id === id);
       $('#scene').style.cursor = id ? 'pointer' : '';
