@@ -184,7 +184,7 @@ export function createWorld(canvas, opts = {}) {
     keyDir.set(Math.cos(elev) * Math.sin(az), Math.sin(elev), Math.cos(elev) * Math.cos(az)).normalize();
     // the overview takes its light from the hour; each piece brings its own
     baseTone.key.set(mood?.key ?? BASE_MOOD.key);
-    baseTone.keyIntensity = mood?.keyIntensity ?? BASE_MOOD.keyIntensity;
+    baseTone.keyIntensity = (mood?.keyIntensity ?? 1.6) * 1.7;
     baseTone.rim.set(mood?.rim ?? BASE_MOOD.rim);
     if (mood) emit('mood', { name: mood.name, label: mood.label });
     invalidate();
@@ -732,7 +732,7 @@ export function createWorld(canvas, opts = {}) {
       s.root.position.y = s.hover * 0.04;
       s.ringMat.color.set(C.grid).lerp(s.tone.accent, Math.max(s.fa, 0.35 + s.hover * 0.5));
       if (s.ready && s.grow < 1) { s.grow = Math.min(1, s.grow + (reduced ? 1 : dt / 1.1)); moving = true; const g = 1 - (1 - s.grow) ** 4; s.spin.scale.setScalar(0.6 + 0.4 * g); s.spin.position.y = (1 - g) * -0.5; }
-      s.poolMat.opacity = s.grow * (0.3 + s.hover * 0.2) * (1 - 0.6 * s.fa);
+      s.poolMat.opacity = s.grow * (0.6 + s.hover * 0.2) * (1 - 0.6 * s.fa);
     }
 
     // focus rim light rides with the focused piece
