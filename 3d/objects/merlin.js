@@ -217,7 +217,7 @@ function glassMaterial(tex, { side = THREE.FrontSide, tint = '#BFE6FF', body = 0
           body = mix(body, vec3(.62, .8, .9), tx.g); a = max(a, tx.g * .9);
         #endif
         a = clamp(a + spec * .9, 0., 1.);
-        outgoingLight = body + totalSpecular / max(a, .08);
+        outgoingLight = body + min(totalSpecular, vec3(1.6)) / max(a, .3); // capped, so a lamp behind the glass doesn't flare
         diffuseColor.a = a;
         #include <opaque_fragment>`);
   };
@@ -372,7 +372,7 @@ function buildFutures(low) {
 // ------------------------------------------------------------------- public
 export function createObject(theme, { quality = 'high' } = {}) {
   const low = quality === 'low', SEG = low ? 44 : 80;
-  const group = new THREE.Group(); group.name = 'piece:merlin';
+  const group = new THREE.Group(); 
   const mesh = (geo, mat, parent = group, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); parent.add(o); return o; };
   const tiny = (o) => { o.userData.noShadow = true; return o; };
 
@@ -787,7 +787,10 @@ export function createObject(theme, { quality = 'high' } = {}) {
   for (const o of [wells, ...minis]) o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   update(0, 0, { dt: 0 });
 
-  return { group, update, dispose() { disposeTree(group); [turned, citeTex, glassTex].forEach((t) => t.dispose()); group.clear(); } };
+  // the site turns a focused piece 0.45 rad to its left; turn back so the keys,
+  // the scroll and the open front of the vial face the camera
+  const mount = new THREE.Group(); mount.name = 'piece:merlin'; mount.add(group); group.rotation.y = 0.42;
+  return { group: mount, update, dispose() { disposeTree(group); [turned, citeTex, glassTex].forEach((t) => t.dispose()); group.clear(); } };
 }
 
 // Several lathe profiles as one geometry.
