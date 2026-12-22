@@ -271,6 +271,15 @@ nav .tools button{font-family:var(--mono);font-size:11px;letter-spacing:.06em;te
 nav .tools button:hover,nav .tools button[aria-pressed=true]{opacity:1;border-color:#fff}
 @media(max-width:760px){nav .tools{gap:8px}nav .tools button{padding:4px 8px;font-size:10px}#askbtn kbd{display:none}}
 nav kbd{font:inherit;opacity:.6}
+/* 3D mode */
+nav .tools .modebtn{display:inline-flex;align-items:center;gap:7px;opacity:1;border-color:#fff}
+.modebtn i{width:9px;height:9px;border:1px solid currentColor;transform:rotate(45deg);transition:transform .9s var(--ease)}
+.modebtn:hover i{transform:rotate(225deg) scale(1.15)}
+#studio{position:fixed;inset:0;z-index:120;background:#0B0B0D;visibility:hidden;clip-path:circle(0px at 50% 50%)}
+#studio.on{visibility:visible}
+#studio .stin,#studio iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+#studiorim{position:fixed;z-index:121;border-radius:50%;visibility:hidden}
+@media(max-width:760px){nav .mg{display:none}}
 /* x-ray */
 #xray{position:fixed;inset:0;z-index:65;pointer-events:none;visibility:hidden;background-color:rgba(4,10,20,.9);background-image:linear-gradient(rgba(90,170,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(90,170,255,.09) 1px,transparent 1px);background-size:24px 24px;clip-path:circle(0px at 50% 50%)}
 #xray.on{visibility:visible}
@@ -356,6 +365,12 @@ nav kbd{font:inherit;opacity:.6}
 </style>
 </head>
 <body class="lock">
+<script>
+/* While the 3D mode covers the page, park every animation loop here and hand them back on return. */
+window.__loops=(function(){const raf=window.requestAnimationFrame.bind(window);let held=null;
+ window.requestAnimationFrame=f=>held?(held.push(f),0):raf(f);
+ return{hold(){held=held||[]},release(){const h=held||[];held=null;h.forEach(f=>raf(f))}}})();
+</script>
 <div class="grain" aria-hidden="true"></div>
 
 <div id="pre" aria-hidden="true">
@@ -370,7 +385,7 @@ nav kbd{font:inherit;opacity:.6}
 <nav>
  <a class="brand" href="#hero" id="brand">laith<span style="font-family:var(--serif);font-style:italic;font-weight:400">.</span></a>
  <div class="links"><a href="#reel">Films</a><a href="#work">Work</a><a href="#how">Method</a><a href="#chapter">Chapter</a><a href="#cend">Contact</a></div>
- <div class="tools"><button type="button" id="xbtn" aria-pressed="false" title="Hold X to see inside the page">X-ray</button><button type="button" id="askbtn">Ask <kbd>⌘K</kbd></button><span class="mg" id="mgc">0/10 merged</span></div>
+ <div class="tools"><button type="button" id="modebtn" class="modebtn" title="Walk around the projects in 3D"><i aria-hidden="true"></i>3D mode</button><button type="button" id="xbtn" aria-pressed="false" title="Hold X to see inside the page">X-ray</button><button type="button" id="askbtn">Ask <kbd>⌘K</kbd></button><span class="mg" id="mgc">0/10 merged</span></div>
 </nav>
 
 <main>
@@ -414,7 +429,7 @@ nav kbd{font:inherit;opacity:.6}
    <h3 id="pjname">Merlin</h3>
    <p id="pjkk"></p>
    <p id="pjline"></p>
-   <div class="pjmeta"><button class="pill" id="pjopen" type="button">Open project →</button><span class="fig" id="pjst"></span></div>
+   <div class="pjmeta"><button class="pill" id="pjopen" type="button">Open project →</button><button class="pill" id="pj3d" type="button">See it in 3D</button><span class="fig" id="pjst"></span></div>
   </div>
   <div class="pjlens"><video class="base" muted playsinline loop preload="metadata"></video><video class="top" muted playsinline loop preload="metadata"></video><div class="glassrim"></div><div id="pjwipe" class="glassrim"></div></div>
  </div>
@@ -514,6 +529,7 @@ nav kbd{font:inherit;opacity:.6}
 </section>
 </main>
 <div id="amb" aria-hidden="true"></div>
+<div id="studio" aria-hidden="true" inert><div class="stin" id="stin"></div></div><div id="studiorim" class="glassrim" aria-hidden="true"></div>
 <div id="xray" aria-hidden="true"></div><div id="xring" class="glassrim" aria-hidden="true"></div><div id="xtip" aria-hidden="true">x-ray · built with coding agents</div>
 <svg id="lf" aria-hidden="true"><path id="lfp" fill="none" stroke="rgba(237,235,230,.16)" stroke-width="2"/><path id="lfd" fill="none" stroke="#FF4D00" stroke-width="2" opacity=".85"/></svg>
 <div id="bot" aria-hidden="true"><svg viewBox="0 0 22 28" width="22" height="28"><rect x="0" y="9" width="4" height="9" rx="1.5" fill="#2a2a2e"/><rect x="18" y="9" width="4" height="9" rx="1.5" fill="#2a2a2e"/><rect x="3" y="5" width="16" height="20" rx="4" fill="#EDEBE6"/><rect x="2" y="1" width="18" height="4" rx="1.5" fill="#1b1b1e"/><circle class="led" cx="11" cy="3" r="1.4" fill="#FF4D00"/><rect x="7" y="12" width="8" height="6" rx="1" fill="#0B0B0C"/></svg></div>
@@ -874,6 +890,7 @@ const SC=(()=>{
       if(k<1) requestAnimationFrame(f); else { b.src=t.src; b.poster=t.poster; b.currentTime=t.currentTime; b.play().catch(()=>{}); setTimeout(()=>{ if(pjBusy===mySeq){ t.style.clipPath='circle(0% at 50% 50%)'; wipe.style.opacity=0; t.pause(); } },120); } })(t0);
   }
   $('#pjopen').addEventListener('click',()=>openTh(ALL[Math.max(0,pjIdx)]));
+  $('#pj3d').addEventListener('click',e=>STUDIO.enter(e.currentTarget,ALL[Math.max(0,pjIdx)]));
   new IntersectionObserver(es=>es.forEach(e=>pjv.forEach(v=>{ if(!e.isIntersecting) v.pause(); else if(v.classList.contains('base')) v.play().catch(()=>{}); })),{threshold:0}).observe(pj);
   // section lens wipes
   const wsecs=['work','proof','chapter'].map(id=>$('#'+id)), wr=$('#wiperim');
@@ -1099,6 +1116,34 @@ const EX=(()=>{
   for(let i=0;i<d.data.length;i+=4){ const v=Math.random()*255|0; d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=255; }
   x.putImageData(d,0,0); document.querySelector('.grain').style.backgroundImage=`url(${c.toDataURL()})`; }catch(_){} })();
 /* ---------------- boot ---------------- */
+/* ---------- 3D mode: a lens opens from the button onto the studio, which runs in its own frame ---------- */
+const STUDIO=(function(){
+  const box=$('#studio'), rim=$('#studiorim'), btn=$('#modebtn'); let fr=null, open=false, busy=false, from=[0,0], vids=[], back=null;
+  const load=()=>{ if(fr)return; fr=document.createElement('iframe'); fr.title='3D studio: ten projects as miniature worlds'; fr.src='3d/index.html?embed=1'; fr.allow='autoplay; fullscreen'; $('#stin').append(fr); };
+  const send=m=>fr&&fr.contentWindow&&fr.contentWindow.postMessage(m,'*');
+  function lens(k){ const [x,y]=from, R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+40, r=R*k;
+    box.style.clipPath='circle('+r+'px at '+x+'px '+y+'px)'; $('#stin').style.transform='scale('+(1.18-.18*k)+')';
+    rim.style.width=rim.style.height=2*r+'px'; rim.style.transform='translate('+(x-r)+'px,'+(y-r)+'px)'; }
+  function run(a,b,ms){ return new Promise(res=>{ if(reduce){ lens(b); return res(); } const t0=performance.now();
+    const f=now=>{ const k=Math.min(1,Math.max(0,(now-t0)/ms)), e=k<.5?16*k**5:1-Math.pow(-2*k+2,5)/2; lens(a+(b-a)*e); k<1?requestAnimationFrame(f):res(); }; requestAnimationFrame(f); }); }
+  async function enter(el,id){ if(open||busy)return; busy=true; back=el||btn; load();
+    const q=back.getBoundingClientRect(); from=[q.left+q.width/2,q.top+q.height/2];
+    vids=[...document.querySelectorAll('video')].filter(v=>!v.paused); 
+    box.classList.add('on'); rim.style.visibility='visible'; document.body.classList.add('lock');
+    const msg={type:'studio:open',id}; if(fr.dataset.ok)send(msg); else fr.addEventListener('load',()=>{fr.dataset.ok=1;send(msg)},{once:true});
+    await run(0,1,1250);
+    rim.style.visibility='hidden'; box.style.clipPath='none'; $('#stin').style.transform='none'; box.inert=false; box.setAttribute('aria-hidden','false');
+    vids.forEach(v=>v.pause()); __loops.hold(); open=true; busy=false; document.title='3D studio · Laith Ellabadi'; fr.focus(); }
+  async function leave(){ if(!open||busy)return; busy=true; send({type:'studio:pause'}); __loops.release(); vids.forEach(v=>v.play().catch(()=>{}));
+    lens(1); rim.style.visibility='visible'; box.inert=true; box.setAttribute('aria-hidden','true');
+    await run(1,0,1000); box.classList.remove('on'); rim.style.visibility='hidden'; document.body.classList.remove('lock');
+    open=false; busy=false; document.title='Laith Ellabadi'; back.focus({preventScroll:true}); }
+  addEventListener('message',e=>{ if(fr&&e.source===fr.contentWindow&&e.data&&e.data.type==='studio:close')leave(); });
+  btn.addEventListener('pointerenter',load); btn.addEventListener('focus',load); btn.addEventListener('click',()=>enter(btn));
+  if(location.hash==='#studio')addEventListener('load',()=>setTimeout(()=>enter(btn),900));
+  return{enter,leave};
+})();
+
 const start=['curious','recruiter','founder','engineer'].includes(location.hash.slice(1))?location.hash.slice(1):'curious';
 cur=start; document.documentElement.dataset.p=start; applyStatic(start);
 if(start!=='curious') ORDER[start].forEach(id=>$('#rows-sw').appendChild($(`#rows-sw [data-id="${id}"]`))), renumber();

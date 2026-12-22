@@ -101,7 +101,7 @@ export const projects = [
     links: [{ label: 'jagp.live', url: 'https://jagp.live' }],
     film: film('jagp'),
     poster: poster('jagp'),
-    images: [{ src: media('jagp-track.webp'), alt: 'Top-down plan of one of the JAGP race track layouts' }],
+    images: [{ src: media('jagp-demo-track.webp'), alt: 'Top-down plan of the JAGP demo layout' }],
     credit: 'With Chair Mohannad Rababah and the IEEE RAS JUST team.',
   },
   {
