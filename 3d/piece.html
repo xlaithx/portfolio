@@ -24,7 +24,7 @@ key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -3,
 const rim = new THREE.DirectionalLight(M.rim, M.rimIntensity); rim.position.set(-7, 4, -6);
 const glow = new THREE.PointLight(M.accent, 0, 7, 2); glow.position.set(0, 1.9, -1.9);
 scene.add(key, rim, glow);
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: M.floor, roughness: 0.62, metalness: 0.1 }));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: M.floor, roughness: 0.92, metalness: 0 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const p = await mod.createObject(theme, { quality });
 p.group.traverse((o) => { if (o.isMesh) { const tr = [].concat(o.material).some((m) => m.transparent); if (o.userData.noShadow || tr) { o.castShadow = false; } else o.castShadow = true; o.receiveShadow = !tr; } });

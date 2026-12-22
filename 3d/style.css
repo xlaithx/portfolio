@@ -1,6 +1,8 @@
 /* style.css: shell, navigation, project panel and sheets for the 3D site.
    Colours mirror theme.js. */
+@property --acc{syntax:"<color>";inherits:true;initial-value:#FF4D00}
 :root{
+  transition:--acc 1.2s ease;
   --bg:#0B0B0C;--ink:#EDEBE6;--dim:#8C8A84;--faint:#55534F;--line:rgba(237,235,230,.13);--acc:#FF4D00;
   --glass:rgba(17,17,19,.66);--glass-hi:rgba(255,255,255,.06);
   --sans:"Geist",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;--serif:"Instrument Serif",Georgia,serif;
@@ -38,13 +40,15 @@ body:not(.is-loading) #loader{opacity:0;visibility:hidden}
 .mood::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc)}
 .links{justify-self:end;display:flex;gap:22px}
 .links a{color:var(--dim);transition:color .3s}
+.links a.to-site{color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:5px 12px;margin:-6px 0;background:rgba(11,11,12,.4)}
+.links a.to-site:hover{border-color:var(--acc)}
 .links a:hover,.links a[aria-current="page"]{color:var(--ink)}
 
 /* intro */
-.intro{position:fixed;left:var(--gut);bottom:calc(var(--gut) + 74px + var(--safe-b));z-index:10;max-width:min(760px,62vw);pointer-events:none;transition:opacity .7s var(--ease),transform .9s var(--ease)}
-.intro::before{content:"";position:absolute;z-index:-1;left:calc(var(--gut)*-1);right:-20%;top:-40%;bottom:-30%;background:radial-gradient(70% 70% at 30% 60%,rgba(11,11,12,.72),transparent 75%);pointer-events:none}
+.intro{position:fixed;left:var(--gut);bottom:calc(var(--gut) + 74px + var(--safe-b));z-index:10;max-width:min(480px,36vw);pointer-events:none;transition:opacity .7s var(--ease),transform .9s var(--ease)}
+.intro::before{content:"";position:absolute;z-index:-1;left:calc(var(--gut)*-1);right:-20%;top:-40%;bottom:-30%;background:radial-gradient(70% 70% at 30% 60%,rgba(11,11,12,.9),rgba(11,11,12,.55) 45%,transparent 78%);pointer-events:none}
 .intro .kicker{color:var(--dim);margin-bottom:16px}
-.intro h1{font-weight:400;font-size:clamp(30px,4.4vw,64px);line-height:1.02;letter-spacing:-.035em}
+.intro h1{font-weight:400;font-size:clamp(28px,3vw,44px);line-height:1.06;letter-spacing:-.035em}
 .intro h1 .it{font-size:1.08em;color:var(--acc)}
 .intro .hint{margin-top:20px;color:var(--faint)}
 .hint-touch{display:none}
@@ -146,7 +150,7 @@ body.is-sheet #scene{filter:brightness(.55);transition:filter 1s var(--ease)}
   :root{--gut:18px}
   .bar{grid-template-columns:1fr auto;row-gap:6px}
   .mood{grid-column:1/-1;grid-row:2;font-size:10px}
-  .links{gap:16px}
+  .links{gap:16px}.links a[data-nav=home]{display:none}.brand{white-space:nowrap}
   .intro{max-width:none;right:var(--gut);bottom:calc(96px + var(--safe-b))}
   .intro h1{font-size:clamp(28px,8.6vw,40px)}
   .rail button{min-width:auto;padding-right:16px}

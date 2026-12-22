@@ -194,12 +194,28 @@ addEventListener('hashchange', route);
 /* ---------- keyboard ---------- */
 addEventListener('keydown', (e) => {
   if (e.target.closest('input,textarea,video,canvas')) return; // the canvas has its own keys
-  if (e.key === 'Escape') { if (current || sheet) go('#/'); }
+  if (e.key === 'Escape') { if (current || sheet) go('#/'); else if (embedded) $('#to-site').click(); }
   else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !sheet) {
     const i = current ? ids.indexOf(current) : -1;
     const n = e.key === 'ArrowRight' ? (i + 1) % ids.length : (i - 1 + ids.length) % ids.length;
     go(`#/work/${ids[n]}`);
   }
+});
+
+/* ---------- mode switch: back to the scrolling site ---------- */
+// Inside the site this page runs in a frame; the site closes it with its lens
+// transition. Opened on its own, the link simply goes to the site.
+const embedded = window.parent !== window && new URLSearchParams(location.search).has('embed');
+$('#to-site').addEventListener('click', (e) => {
+  if (!embedded) return;
+  e.preventDefault();
+  stopFilm();
+  parent.postMessage({ type: 'studio:close', id: current }, '*');
+});
+addEventListener('message', (e) => {
+  if (e.source !== parent) return;
+  if (e.data?.type === 'studio:pause') { stopFilm(); world?.setPaused?.(true); }
+  if (e.data?.type === 'studio:open') { world?.setPaused?.(false); if (e.data.id && byId[e.data.id]) go(`#/work/${e.data.id}`); }
 });
 
 /* ---------- world ---------- */
@@ -215,11 +231,12 @@ async function boot() {
   if (!hasWebGL()) { $('#nogl').hidden = false; body.classList.add('no-gl'); route(); ready(); return; }
   try {
     const [{ createWorld }, { createObject }] = await Promise.all([import('./world.js'), import('./objects.js')]);
-    setLoad(0.6);
+    setLoad(0.4);
     world = await createWorld($('#scene'), { projects, createObject, theme });
     // The world can move on its own (click, swipe, arrow keys on the canvas):
     // keep the URL and panel in step with wherever the camera is going.
     world.on?.('focus', (id) => {
+      document.documentElement.style.setProperty('--acc', (id && world.accent(id)) || theme.colors.accent);
       if (silent || id === current) return;
       if (sheet) return;
       go(id ? `#/work/${id}` : '#/');
@@ -229,6 +246,8 @@ async function boot() {
       for (const b of document.querySelectorAll('#rail-list button')) b.classList.toggle('is-hover', b.dataset.id === id);
       $('#scene').style.cursor = id ? 'pointer' : '';
     });
+    // show the room once every piece is built, or after 5 s with whatever is ready
+    await new Promise((res) => { setTimeout(res, 5000); world.on('loaded', (k) => { setLoad(0.4 + k * 0.6); if (k >= 1) res(); }); });
   } catch (err) {
     console.error('3D failed to start', err);
     $('#nogl').hidden = false;
