@@ -51,6 +51,9 @@ export function makeComposer(renderer, scene, camera, w, h) {
   const c = new EffectComposer(renderer, rt);
   c.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.42, 0.55, 1.0);
+  // one NaN pixel (bump maps on sliver triangles) would blur into a white screen
+  const hp = bloom.materialHighPassFilter;
+  hp.fragmentShader = hp.fragmentShader.replace(/(vec4 texel = [^;]+;)/, '$1\n\t\t\tif (!(texel.r + texel.g + texel.b < 1e4)) texel = vec4(0.0);\n\t\t\ttexel = clamp(texel, 0.0, 60.0);');
   c.addPass(bloom);
   c.addPass(new OutputPass());
   c.bloom = bloom;

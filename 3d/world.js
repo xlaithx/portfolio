@@ -378,8 +378,8 @@ export function createWorld(canvas, opts = {}) {
     outTgt.y = fr.cy;
     const d = focusDistance(fr.size);
     const dir = _t.copy(_n).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw - 0.12);
-    outPos.copy(outTgt).addScaledVector(dir, d * 0.96);
-    outPos.y = outTgt.y + d * 0.34;
+    outPos.copy(outTgt).addScaledVector(dir, d * 1.06);
+    outPos.y = outTgt.y + d * 0.37;
   }
 
   const ovPos = new THREE.Vector3(), ovTgt = new THREE.Vector3();
@@ -422,7 +422,7 @@ export function createWorld(canvas, opts = {}) {
     const s = state.shift;
     // and in the overview, room for the headline: bottom left on desktop, bottom on phones
     const o = 1 - s;
-    camera.setViewOffset(W, H, portrait ? 0 : (s * 0.2 - o * 0.05) * W, portrait ? (s * 0.225 + o * 0.13) * H : o * 0.085 * H, W, H);
+    camera.setViewOffset(W, H, portrait ? 0 : (s * 0.2 - o * 0.05) * W, portrait ? (s * 0.225 + o * 0.13) * H : (o * 0.085 + s * 0.045) * H, W, H);
   }
 
   // ---------- public API ----------
@@ -713,7 +713,6 @@ export function createWorld(canvas, opts = {}) {
     placeBot();
 
     // stations: focus amount, hover lift, turntable
-    const idleSpin = reduced ? 0 : (theme.motion.idleSpin ?? 0.08);
     for (const s of stations) {
       const dist = Math.abs(wrapDelta(state.u, s.i, N));
       const target = state.focusId === s.id ? clamp(1 - dist * 1.6, 0, 1) * ease(clamp(state.blend, 0, 1)) : 0;
@@ -721,13 +720,14 @@ export function createWorld(canvas, opts = {}) {
       s.fa += (Math.max(target, hv * 0.3) - s.fa) * damp(reduced ? 99 : 4, dt);
       s.hover += (hv - s.hover) * damp(8, dt);
       if (Math.abs(s.fa - target) > 2e-3 && hv === 0) moving = true;
-      // turntable when idle, turn to a three-quarter view when focused
+      // pieces turn to face the viewer (slowly, so a drag still shows their sides) and
+      // sway a little; the focused one holds a three-quarter view and lets you orbit it
       const focused = state.focusId === s.id && state.blendTarget > 0.5;
-      if (focused) {
-        const goal = -0.45 + Math.round((s.angle + 0.45) / TAU) * TAU;
-        s.angle += (goal - s.angle) * damp(reduced ? 99 : 2, dt);
-      } else s.angle += idleSpin * dt * (1 - s.hover * 0.8);
-      s.spin.rotation.y = s.base + s.angle;
+      const face = focused ? s.base - 0.45
+        : Math.atan2(camera.position.x - s.pos.x, camera.position.z - s.pos.z) - 0.35 + (reduced ? 0 : 0.3 * Math.sin(clockT * 0.25 + s.i * 1.7));
+      const turn = wrapDelta(s.angle, face, TAU);
+      s.angle += turn * (s.grow < 0.05 ? 1 : damp(reduced ? 99 : focused ? 2 : 1.3, dt));
+      s.spin.rotation.y = s.angle;
       s.root.position.y = s.hover * 0.04;
       s.ringMat.color.set(C.grid).lerp(s.tone.accent, Math.max(s.fa, 0.35 + s.hover * 0.5));
       if (s.ready && s.grow < 1) { s.grow = Math.min(1, s.grow + (reduced ? 1 : dt / 1.1)); moving = true; const g = 1 - (1 - s.grow) ** 4; s.spin.scale.setScalar(0.6 + 0.4 * g); s.spin.position.y = (1 - g) * -0.5; }
