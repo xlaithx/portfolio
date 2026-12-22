@@ -1,0 +1,55 @@
+<!doctype html><meta charset="utf-8"><title>Piece bench</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<canvas id="c"></canvas>
+<script type="module">
+// Bench for one piece: piece.html?id=sumo  (&stop=1 stops the loop, &q=low)
+// window.shot({t, f, az, el, zoom, y}) draws one frame after easing to focus f.
+import * as THREE from 'three';
+import * as S from './studio.js';
+import theme from "./theme.js";
+const q = new URLSearchParams(location.search), id = q.get('id'), quality = q.get('q') || 'high';
+const canvas = document.getElementById('c');
+const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+r.debug.onShaderError = (gl, p, vs, fs) => console.error('SHADER', gl.getProgramInfoLog(p), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs));
+r.setPixelRatio(1); r.toneMapping = S.TONE_MAPPING; r.toneMappingExposure = S.EXPOSURE;
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+const mod = await import(`./objects/${id}.js`);
+const M = S.moodOf(mod.mood);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(M.bg); scene.fog = new THREE.Fog(M.bg, 9, 26);
+scene.environment = S.makeStudioEnv(r).texture; scene.environmentIntensity = M.env;
+scene.add(new THREE.HemisphereLight(M.fill, '#08080a', M.fillIntensity));
+const key = new THREE.DirectionalLight(M.key, M.keyIntensity); key.position.set(6, 9, 7); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 30 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+const rim = new THREE.DirectionalLight(M.rim, M.rimIntensity); rim.position.set(-7, 4, -6);
+const glow = new THREE.PointLight(M.accent, 0, 7, 2); glow.position.set(0, 1.9, -1.9);
+scene.add(key, rim, glow);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: M.floor, roughness: 0.62, metalness: 0.1 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const p = await mod.createObject(theme, { quality });
+p.group.traverse((o) => { if (o.isMesh) { const tr = [].concat(o.material).some((m) => m.transparent); if (o.userData.noShadow || tr) { o.castShadow = false; } else o.castShadow = true; o.receiveShadow = !tr; } });
+scene.add(p.group);
+const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 100);
+const size = () => { r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+size(); const comp = S.makeComposer(r, scene, cam, innerWidth, innerHeight); addEventListener('resize', () => { size(); comp.setSize(innerWidth, innerHeight); });
+let clock = 0, foc = 0;
+const draw = (o) => {
+  const { az = -0.5, el = 0.36, zoom = 1, y = 0.95 } = o, d = 6.2 / zoom / Math.min(1, cam.aspect);
+  cam.position.set(Math.sin(az) * Math.cos(el) * d, y + Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d); cam.lookAt(0, y, 0);
+  glow.intensity = M.accentIntensity * foc; comp.render();
+};
+window.shot = (o = {}) => { // steps the piece at 30 fps from its current state, then draws once
+  const n = Math.round((o.run ?? 3) * 30);
+  for (let i = 0; i < n; i++) { clock += 1 / 30; foc += ((o.f ?? 0) - foc) * 0.12; p.update(clock, foc, { dt: 1 / 30, reducedMotion: false }); }
+  r.info.reset(); draw(o);
+  return canvas.toDataURL('image/jpeg', 0.88);
+};
+window.stats = () => {
+  let tris = 0, draws = 0; const tex = new Set(), lights = [];
+  p.group.traverse((o) => { if (o.isLight) lights.push(o.type); if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.visible) { draws++; if (o.isMesh) tris += ((o.geometry.index || o.geometry.attributes.position).count / 3) * (o.isInstancedMesh ? o.count : 1); for (const m of [].concat(o.material)) for (const v of Object.values(m)) if (v?.isTexture) tex.add(v.uuid); } });
+  const b = new THREE.Box3().setFromObject(p.group, false), s = b.getSize(new THREE.Vector3());
+  return { tris: Math.round(tris), draws, textures: tex.size, lights, size: s.toArray().map((v) => +v.toFixed(2)), minY: +b.min.y.toFixed(3) };
+};
+window.ready = true;
+if (!q.has('stop')) { let last = performance.now(); const az0 = -0.5; (function loop(n) { requestAnimationFrame(loop); const dt = Math.min(0.05, (n - last) / 1000 || 0); last = n; clock += dt; foc += ((Math.floor(clock / 6) % 2) - foc) * 0.05; p.update(clock, foc, { dt, reducedMotion: false }); draw({ az: az0 + Math.sin(clock * 0.2) * 0.8 }); })(last); }
+</script>
