@@ -46,7 +46,7 @@ body:not(.is-loading) #loader{opacity:0;visibility:hidden}
 
 /* intro */
 .intro{position:fixed;left:var(--gut);bottom:calc(var(--gut) + 74px + var(--safe-b));z-index:10;max-width:min(480px,36vw);pointer-events:none;transition:opacity .7s var(--ease),transform .9s var(--ease)}
-.intro::before{content:"";position:absolute;z-index:-1;left:calc(var(--gut)*-1);right:-20%;top:-40%;bottom:-30%;background:radial-gradient(70% 70% at 30% 60%,rgba(11,11,12,.72),transparent 75%);pointer-events:none}
+.intro::before{content:"";position:absolute;z-index:-1;left:calc(var(--gut)*-1);right:-20%;top:-40%;bottom:-30%;background:radial-gradient(70% 70% at 30% 60%,rgba(11,11,12,.9),rgba(11,11,12,.55) 45%,transparent 78%);pointer-events:none}
 .intro .kicker{color:var(--dim);margin-bottom:16px}
 .intro h1{font-weight:400;font-size:clamp(28px,3vw,44px);line-height:1.06;letter-spacing:-.035em}
 .intro h1 .it{font-size:1.08em;color:var(--acc)}
@@ -150,7 +150,7 @@ body.is-sheet #scene{filter:brightness(.55);transition:filter 1s var(--ease)}
   :root{--gut:18px}
   .bar{grid-template-columns:1fr auto;row-gap:6px}
   .mood{grid-column:1/-1;grid-row:2;font-size:10px}
-  .links{gap:16px}
+  .links{gap:16px}.links a[data-nav=home]{display:none}.brand{white-space:nowrap}
   .intro{max-width:none;right:var(--gut);bottom:calc(96px + var(--safe-b))}
   .intro h1{font-size:clamp(28px,8.6vw,40px)}
   .rail button{min-width:auto;padding-right:16px}

@@ -385,7 +385,7 @@ export function createWorld(canvas, opts = {}) {
   const ovPos = new THREE.Vector3(), ovTgt = new THREE.Vector3();
   function overviewPose(az, outPos, outTgt) {
     outTgt.copy(center); outTgt.y = 0;
-    const R = portrait ? 17.5 / Math.max(aspect, 0.4) ** 0.5 : 20 / Math.min(aspect / 1.6, 1) ** 0.6;
+    const R = portrait ? 17.5 / Math.max(aspect, 0.4) ** 0.5 : 22 / Math.min(aspect / 1.6, 1) ** 0.6;
     const h = portrait ? R * 1.25 : R * 0.68;
     outPos.set(center.x + Math.sin(az) * R, h, center.z + Math.cos(az) * R);
   }
@@ -422,7 +422,7 @@ export function createWorld(canvas, opts = {}) {
     const s = state.shift;
     // and in the overview, room for the headline: bottom left on desktop, bottom on phones
     const o = 1 - s;
-    camera.setViewOffset(W, H, portrait ? 0 : (s * 0.2 - o * 0.1) * W, portrait ? (s * 0.225 + o * 0.1) * H : o * 0.05 * H, W, H);
+    camera.setViewOffset(W, H, portrait ? 0 : (s * 0.2 - o * 0.05) * W, portrait ? (s * 0.225 + o * 0.13) * H : o * 0.085 * H, W, H);
   }
 
   // ---------- public API ----------
