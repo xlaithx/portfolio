@@ -154,6 +154,9 @@ function paintPanorama() {
       g.fillStyle = '#EAD9C4'; g.fillRect(x - 1.5, y - 200, 3.4, 206);
       [['#17161B', 0], ['#F2EAE0', 9], ['#1E6A45', 18]].forEach(([k, o]) => { g.fillStyle = k; g.fillRect(x + 2, y - 198 + o, 56, 9); });
       g.fillStyle = '#B3202C'; g.beginPath(); g.moveTo(x + 2, y - 198); g.lineTo(x + 28, y - 184.5); g.lineTo(x + 2, y - 171); g.fill();
+      g.fillStyle = '#FFFFFF'; g.beginPath(); // the seven-pointed star
+      for (let i = 0; i < 14; i++) { const a = i / 14 * TAU - Math.PI / 2, q = i % 2 ? 2 : 4.6; g.lineTo(x + 11 + Math.cos(a) * q, y - 184.5 + Math.sin(a) * q); }
+      g.fill();
     },
   ];
   const STONES = ['#F0D7AE', '#E2C093', '#D8B184', '#F5E2C2', '#CDA27A', '#E8CBA0'];
@@ -493,11 +496,11 @@ class Leaves {
   // leaves over an ellipsoid; darker underneath and inside
   puff(n, x, y, z, rx, ry, rz, size, dark, light, tip = 0) {
     const { r } = this, a = new THREE.Color(dark), b = new THREE.Color(light);
-    for (let i = 0; i < n * this.share; i++) {
+    for (let i = 0; i < n * 1.7 * this.share; i++) {
       const u = r() * 2 - 1, th = r() * TAU, q = Math.sqrt(1 - u * u), k = 0.82 + r() * 0.24;
       const taper = 1 - tip * smooth((u + 0.3) / 1.3);
       const nx = Math.cos(th) * q, nz = Math.sin(th) * q;
-      this.one(x + nx * rx * k * taper, y + u * ry * k, z + nz * rz * k * taper, size / Math.sqrt(this.share), a.clone().lerp(b, clamp01(0.5 + u * 0.4 + (r() - 0.5) * 0.5)), nx, u + tip * 0.6, nz);
+      this.one(x + nx * rx * k * taper, y + u * ry * k, z + nz * rz * k * taper, size * 0.78 / Math.sqrt(this.share), a.clone().lerp(b, clamp01(0.5 + u * 0.4 + (r() - 0.5) * 0.5)), nx, u + tip * 0.6, nz);
     }
   }
   into(parent, mat) {
@@ -527,7 +530,7 @@ function archWindow(P, x, y, z, w, h, ry = 0) {
 }
 const G = { x0: -0.25, x1: 0.25, z0: -0.235, z1: 0.075, h: 0.155 }; // ground floor
 
-function buildGround(P) {
+function buildGround(P, L) {
   const T = 0.014, w = G.x1 - G.x0, d = G.z1 - G.z0, cx = 0, cz = (G.z0 + G.z1) / 2;
   P.box('stone', w + 0.03, 0.012, d + 0.03, '#D3B384', cx, 0, cz);                                   // plinth
   P.box('stone', w, G.h, T, STONE, cx, 0.012, G.z0 + T / 2, { low: STONE_LOW });                       // back
@@ -592,7 +595,7 @@ function buildGround(P) {
   P.cyl(F, 0.01, 0.017, 0.024, '#FFFBE6', -0.205, y + 0.08, -0.185, { low: '#FFE08A' });
   P.box(F, 0.003, 0.04, 0.066, '#15161c', xr - 0.003, y + 0.06, -0.09, { low: '#39506e' });
   P.cyl(F, 0.011, 0.008, 0.018, '#C46A3C', 0.095, y, -0.195);
-  P.ball(F, 0.022, '#5E9150', 0.095, y + 0.045, -0.195, { sy: 1.5, low: '#2b5433' });
+  L.puff(46, 0.095, y + 0.05, -0.195, 0.02, 0.032, 0.02, 0.013, '#2B5433', '#9CC46A');
   P.cyl(F, 0.0008, 0.0008, 0.03, '#5a4327', -0.08, y + 0.125, -0.075, { seg: 5 });
   P.ball(F, 0.012, '#FFFCEC', -0.08, y + 0.12, -0.075, { sy: 0.7, low: '#FFD978' });
   // bronze sliding doors, drawn back to either side
@@ -632,7 +635,8 @@ function buildUpper(P, L) { // y = 0 is the underside of the slab
   }
   P.box('plain', 0.08, 0.003, 0.055, '#16284A', -0.02, ry + 0.022, -0.13, { rx: 0.6 });
   P.cyl('plain', 0.009, 0.009, 0.084, '#E3E6E8', -0.02, ry + 0.044, -0.158, { rz: Math.PI / 2 });
-  P.add('plain', new THREE.SphereGeometry(0.02, 12, 5, 0, TAU, 0, 1.05), '#ECE9E2', -0.2, ry + 0.032, -0.04, { rx: 1.0, ry: 0.7 });
+  P.add('plain', new THREE.SphereGeometry(0.04, 20, 4, 0, TAU, 0, 0.55).rotateX(Math.PI).translate(0, 0.04, 0), '#D8D4CB', -0.2, ry + 0.03, -0.045, { rx: 0.95, ry: 0.5 });
+  P.add('plain', new THREE.CylinderGeometry(0.0009, 0.0009, 0.026, 5).translate(0, 0.013, 0), '#55514b', -0.2, ry + 0.03, -0.045, { rx: 0.95, ry: 0.5 });
   P.cyl('plain', 0.002, 0.002, 0.03, '#77736b', -0.2, ry, -0.045, { seg: 6 });
   // wall lights, and a string of bulbs under the pergola
   for (const x of [-0.047, 0.047]) P.ball('bulb', 0.0042, '#fff', cx + x, 0.085, z1 + 0.012);
@@ -771,7 +775,7 @@ export function createObject(theme, { quality = 'high' } = {}) {
       float slice0 = ${R.toFixed(4)} * sin(${TH0.toFixed(5)} * (1.0 - aPetal.y));
       float w0 = mix(slice0, ${RIM_R.toFixed(5)} * (1.0 - aPetal.y), pp.w);
       float cut = min(1.0, w0 / max(${R.toFixed(4)} * sin(${TH0.toFixed(5)} * (1.0 - along)), 1e-3));
-      vMapUv = vec2((phi + aPetal.x * ${HALF.toFixed(5)} * cut) * ${(1 / TAU).toFixed(6)} + uPan, along);
+      vMapUv = vec2(uPan - (phi + aPetal.x * ${HALF.toFixed(5)} * cut) * ${(1 / TAU).toFixed(6)}, along); // read from the inside
       vShade = 0.82 + 0.18 * abs(aPetal.x * aPetal.x - 1.0);
       vStar = pp.w; vWide = w0;`,
     frag: (sh) => {
@@ -826,7 +830,7 @@ export function createObject(theme, { quality = 'high' } = {}) {
   const disc = new THREE.CircleGeometry(RIM_R - 0.004, 64); disc.rotateX(-Math.PI / 2);
   site.add(new THREE.Mesh(disc, M.ground));
   const share = low ? 0.4 : 1, ground = new Parts(), green = new Leaves(share);
-  buildGarden(ground, green); buildGround(ground); ground.into(site, M); green.into(site, M.leaf);
+  buildGarden(ground, green); buildGround(ground, green); ground.into(site, M); green.into(site, M.leaf);
   const upper = new THREE.Group(); site.add(upper);
   const up = new Parts(), pink = new Leaves(share); buildUpper(up, pink); up.into(upper, M); pink.into(upper, M.leaf);
   const UPPER_Y = 0.012 + G.h;
@@ -901,7 +905,7 @@ export function createObject(theme, { quality = 'high' } = {}) {
     const leg = Math.floor(tourT / LEG), u = tourT / LEG - leg;
     const walk = smooth(u / 0.34), look = smooth((u - 0.36) / 0.6);
     // the sun sits behind the house as it opens, then the view turns
-    uPan.value = 0.5 - (Math.PI + FRONT) / TAU + 0.02 * Math.sin(t * 0.2) * (1 - f) - 0.16 * (1 - smooth(f)) + (leg + look) / N * smooth((f - 0.3) / 0.6);
+    uPan.value = 0.5 + (Math.PI + FRONT) / TAU + 0.02 * Math.sin(t * 0.2) * (1 - f) - 0.16 * (1 - smooth(f)) + (leg + look) / N * smooth((f - 0.3) / 0.6);
     uGlow.value = lerp(0.8, 1.05, f);
     uLantern.value = lerp(1.55 + 0.12 * Math.sin(t * 0.7), 0.7, f);
     castMat.opacity = (0.75 + 0.06 * Math.sin(t * 0.7)) * (1 - span(f, 0.05, 0.6));
