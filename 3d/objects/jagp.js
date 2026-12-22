@@ -332,16 +332,16 @@ function buildCar(art, low) {
   const car = new THREE.Group(), body = new THREE.Group(), fixed = new THREE.Group();
   const phys = (o) => new THREE.MeshPhysicalMaterial(o), std = (o) => new THREE.MeshStandardMaterial(o);
   const M = {
-    carbon: phys({ color: 0x24262b, roughness: 0.42, metalness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.3 }),
+    carbon: phys({ color: 0x26282d, roughness: 0.62, metalness: 0.1, clearcoat: 0.35, clearcoatRoughness: 0.5 }),
     black: std({ color: 0x17181c, roughness: 0.6, metalness: 0.1 }),
-    red: phys({ color: 0xd00d24, roughness: 0.34, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.08 }),
-    white: phys({ color: 0xd3d1ca, roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.3 }), plate: std({ color: 0x63676e, roughness: 0.5, metalness: 0.8 }),
-    alu: std({ color: 0xa4a8ae, roughness: 0.36, metalness: 0.95 }),
-    gloss: phys({ color: 0x08080a, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03 }),
-    sink: std({ color: 0x5f7596, roughness: 0.32, metalness: 0.85 }),
+    red: phys({ color: 0xd00d24, roughness: 0.55, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.4 }),
+    white: phys({ color: 0xd3d1ca, roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.3 }), plate: std({ color: 0x4c5057, roughness: 0.65, metalness: 0.5 }),
+    alu: std({ color: 0xa4a8ae, roughness: 0.48, metalness: 0.9 }),
+    gloss: phys({ color: 0x08080a, roughness: 0.4, clearcoat: 0.7, clearcoatRoughness: 0.22 }),
+    sink: std({ color: 0x4f6688, roughness: 0.55, metalness: 0.6 }),
     gold: std({ color: 0xe0a11d, roughness: 0.42, metalness: 0.1 }),
     cableR: std({ color: 0xc01224, roughness: 0.45 }), blue: std({ color: 0x1f4e9e, roughness: 0.45 }),
-    decal: std({ map: art, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }),
+    decal: std({ map: art, transparent: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }),
   };
   // a real twill weave under the lacquer, projected from the part's position
   M.carbon.onBeforeCompile = (sh) => {
@@ -577,7 +577,7 @@ export function createObject(theme, { quality = 'high' } = {}) {
   const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 }); floorMat.userData.floor = weave; rolling(floorMat, U);
   const disc = new THREE.Mesh(new THREE.CircleGeometry(CLIP + 0.002, 96).rotateX(-Math.PI / 2).translate(0, TOP - 0.004, 0), floorMat); group.add(disc);
     const slab = new THREE.Group(); group.add(slab);
-  const anod = new THREE.MeshPhysicalMaterial({ color: 0x131418, roughness: 0.34, metalness: 0.7, clearcoat: 0.6, clearcoatRoughness: 0.2 }), edge = new THREE.MeshStandardMaterial({ color: 0x8f9399, roughness: 0.42, metalness: 0.95 });
+  const anod = new THREE.MeshPhysicalMaterial({ color: 0x131418, roughness: 0.34, metalness: 0.7, clearcoat: 0.6, clearcoatRoughness: 0.2 }), edge = new THREE.MeshStandardMaterial({ color: 0x7d8187, roughness: 0.6, metalness: 0.8 });
   const lathe = (p, m) => slab.add(new THREE.Mesh(new THREE.LatheGeometry(p.map(([a, b]) => new THREE.Vector2(a, b)), low ? 96 : 180), m));
   lathe([[1.16, 0], [1.205, 0], [1.215, 0.008], [1.215, 0.022], [1.236, 0.024], [1.242, 0.03], [1.242, 0.036]], anod);
   lathe([[1.242, 0.142], [1.242, 0.148], [1.238, 0.152]], anod);
